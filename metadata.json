@@ -1,0 +1,6 @@
+{
+  "name": "Rotary Club of Makati - Admin Portal",
+  "description": "Enterprise admin portal for Rotary Club of Makati membership application management, interview scheduling, and automated candidate workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
