@@ -14,7 +14,6 @@ import {
   Phone,
   Briefcase,
   UserCheck,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { MembershipApplication, ApplicationStatus } from '../types';
@@ -24,10 +23,10 @@ interface ApplicantTableProps {
   onSelectApplicant: (app: MembershipApplication) => void;
   onOpenScheduleModal: (app: MembershipApplication) => void;
   onOpenRequestInfoModal: (app: MembershipApplication) => void;
+  onApprove?: (app: MembershipApplication) => void;
   onReject: (app: MembershipApplication) => void;
   onArchive: (app: MembershipApplication) => void;
   onDelete?: (app: MembershipApplication) => void;
-  onNewApplicationClick: () => void;
   activeStatusFilter: string;
   setActiveStatusFilter: (status: string) => void;
 }
@@ -37,10 +36,10 @@ export const ApplicantTable: React.FC<ApplicantTableProps> = ({
   onSelectApplicant,
   onOpenScheduleModal,
   onOpenRequestInfoModal,
+  onApprove,
   onReject,
   onArchive,
   onDelete,
-  onNewApplicationClick,
   activeStatusFilter,
   setActiveStatusFilter,
 }) => {
@@ -240,16 +239,6 @@ export const ApplicantTable: React.FC<ApplicantTableProps> = ({
             <Download className="w-3.5 h-3.5 text-[#D4A62A]" />
             <span className="hidden sm:inline">Export CSV</span>
           </button>
-
-          {/* New Application Entry Button */}
-          <button
-            onClick={onNewApplicationClick}
-            className="px-4 py-1.5 rounded-full bg-[#D4A62A] text-[10px] uppercase font-bold text-black hover:bg-amber-500 transition-colors flex items-center space-x-1.5 shadow-md active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Candidate</span>
-          </button>
-
         </div>
       </div>
 
@@ -354,6 +343,19 @@ export const ApplicantTable: React.FC<ApplicantTableProps> = ({
                         >
                           Review Detail
                         </button>
+
+                        {onApprove && app.status !== 'approved' && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onApprove(app);
+                            }}
+                            title="Direct Approve & Admit Member"
+                            className="p-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg transition-colors"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5" />
+                          </button>
+                        )}
 
                         <button
                           onClick={(e) => {

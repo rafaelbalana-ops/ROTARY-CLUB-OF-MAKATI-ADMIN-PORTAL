@@ -1,4 +1,4 @@
-import { MembershipApplication, InterviewSchedule } from '../types';
+import type { MembershipApplication, InterviewSchedule } from '../types.js';
 
 const ROTARY_GOLD = '#D4A62A';
 const ROTARY_NAVY = '#00246B';

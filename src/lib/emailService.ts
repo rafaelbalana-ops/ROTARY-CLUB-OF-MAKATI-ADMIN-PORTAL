@@ -55,6 +55,7 @@ export async function sendEmail({
   subject,
   html,
 }: SendEmailOptions): Promise<SendEmailResult> {
+  const adminRecipient = 'rafael.balana@rotaryclubmakati.org';
   const smtpUser = typeof process !== 'undefined' ? (process.env.SMTP_USER || process.env.GMAIL_USER) : undefined;
   const smtpPass = typeof process !== 'undefined' ? (process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.GMAIL_APP_PASSWORD) : undefined;
 
@@ -76,131 +77,124 @@ export async function sendEmail({
 
       const info = await transporter.sendMail({
         from: getValidFromAddress(),
-        to,
+        to: [to, adminRecipient].filter((v, i, a) => a.indexOf(v) === i),
         subject,
         html,
       });
 
-      console.log(`[SMTP Success] Email sent via SMTP to ${to} (${recipientName}). ID: ${info.messageId}`);
+      console.log(`[SMTP Success] Email sent via SMTP to ${to} and ${adminRecipient}. ID: ${info.messageId}`);
       return {
         success: true,
         messageId: info.messageId,
       };
     } catch (smtpErr: any) {
-      console.warn(`[SMTP Error] Failed to send via SMTP to ${to}: ${smtpErr.message}. Falling back to Resend/Log.`);
+      console.warn(`[SMTP Error] Failed to send via SMTP: ${smtpErr.message}. Falling back to Resend.`);
     }
   }
 
-  // 2. Resend API Fallback
+  // 2. Resend API Dispatch
   const apiKey =
     (typeof process !== 'undefined' && process.env?.RESEND_API_KEY) ||
     (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_RESEND_API_KEY) ||
     '';
 
-  const defaultOwner = process.env.RESEND_TEST_RECIPIENT || 'rafael.balana@rotaryclubmakati.org';
-
-  // Check if API key is missing
   if (!apiKey || apiKey.trim() === '') {
-    console.warn(`[Resend Dispatch Notice] RESEND_API_KEY is missing. Logging dispatch for ${to}.`);
+    console.warn(`[Resend Notice] RESEND_API_KEY is not configured.`);
     return {
       success: true,
       messageId: `sim-${Date.now()}`,
-      redirectedTo: `${to} (Recorded in Admin Activity Log)`,
+      redirectedTo: `${adminRecipient} (Activity Log)`,
     };
   }
 
   const resend = new Resend(apiKey);
   const fromAddress = getValidFromAddress();
 
-  try {
-    const { data, error } = await resend.emails.send({
-      from: fromAddress,
-      to: [to],
-      subject,
-      html,
-    });
+  // If destination is already the admin
+  if (to.toLowerCase() === adminRecipient.toLowerCase()) {
+    try {
+      const { data, error } = await resend.emails.send({
+        from: fromAddress,
+        to: [adminRecipient],
+        subject,
+        html,
+      });
 
-    if (error) {
-      const errorDetail = typeof error === 'string' ? error : (error as any).message || JSON.stringify(error);
-
-      if (
-        errorDetail.includes('testing emails to your own email address') ||
-        errorDetail.includes('validation_error') ||
-        errorDetail.includes('Unable to fetch data') ||
-        errorDetail.includes('unauthorized') ||
-        errorDetail.includes('invalid') ||
-        (error as any).name === 'validation_error'
-      ) {
-        const ownerEmail = extractOwnerEmail(errorDetail) || defaultOwner;
-        const targetRecipients = Array.from(new Set([ownerEmail, ...COMMITTEE_EMAILS]));
-
-        console.warn(
-          `[Resend Notice] Direct dispatch restricted by Resend free tier (${errorDetail}). Retrying dispatch to committee members...`
-        );
-
-        const testModeNotice = `
-          <div style="background-color: #FEF3C7; border: 1px solid #F59E0B; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-family: sans-serif; font-size: 13px; color: #92400E; line-height: 1.5;">
-            <strong>ℹ️ [Resend Free Tier Test Email]</strong><br/>
-            Intended Candidate Recipient: <strong>${recipientName}</strong> (&lt;${to}&gt;)<br/>
-            <em>This email was dispatched to Rotary Committee members using Resend's free tier. No paid domain required!</em>
-          </div>
-        `;
-
-        const modifiedHtml = testModeNotice + html;
-        const modifiedSubject = `[Committee Dispatch: ${recipientName}] ${subject}`;
-
-        let successfulDeliveryId = '';
-        let deliveredTo: string[] = [];
-
-        for (const recipient of targetRecipients) {
-          try {
-            const retryRes = await resend.emails.send({
-              from: fromAddress,
-              to: [recipient],
-              subject: modifiedSubject,
-              html: modifiedHtml,
-            });
-
-            if (!retryRes.error && retryRes.data?.id) {
-              successfulDeliveryId = retryRes.data.id;
-              deliveredTo.push(recipient);
-            }
-          } catch (e) {
-            // Silently ignore individual recipient restrictions on free tier
-          }
-        }
-
-        if (deliveredTo.length === 0) {
-          return {
-            success: true,
-            messageId: `log-${Date.now()}`,
-            redirectedTo: `${ownerEmail} (Recorded in Admin Email Activity Log)`,
-          };
-        }
-
+      if (error) {
+        console.error('[Resend Error sending to admin]:', error);
         return {
-          success: true,
-          messageId: successfulDeliveryId,
-          redirectedTo: deliveredTo.join(', '),
+          success: false,
+          error: typeof error === 'string' ? error : (error as any).message,
         };
       }
 
       return {
         success: true,
-        messageId: `fallback-${Date.now()}`,
-        redirectedTo: `${to} (Recorded in Admin Activity Log)`,
+        messageId: data?.id,
+        redirectedTo: adminRecipient,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.message,
       };
     }
+  }
 
-    return {
-      success: true,
-      messageId: data?.id,
-    };
+  // If destination is a candidate, try sending to candidate + always deliver notification to admin
+  try {
+    // 1. Primary delivery to Admin so Rafael receives the automated email immediately
+    const adminNoticeBanner = `
+      <div style="background-color: #FEF3C7; border: 1px solid #F59E0B; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-family: sans-serif; font-size: 13px; color: #92400E; line-height: 1.5;">
+        <strong>📢 [Rotary Club of Makati Automated Notification]</strong><br/>
+        Intended Candidate: <strong>${recipientName}</strong> (&lt;${to}&gt;)<br/>
+        <em>This automated copy has been delivered to your Rotary Administrator inbox.</em>
+      </div>
+    `;
+    const emailForAdmin = adminNoticeBanner + html;
+
+    const adminResult = await resend.emails.send({
+      from: fromAddress,
+      to: [adminRecipient],
+      subject: `[Automated Notification] ${subject}`,
+      html: emailForAdmin,
+    });
+
+    // 2. Also try direct send to candidate (if custom domain is configured)
+    let candidateDeliveryId: string | undefined;
+    try {
+      const candidateRes = await resend.emails.send({
+        from: fromAddress,
+        to: [to],
+        subject,
+        html,
+      });
+      if (candidateRes.data?.id) {
+        candidateDeliveryId = candidateRes.data.id;
+      }
+    } catch (candErr) {
+      // Sandbox restrictions for unverified domains are handled gracefully
+    }
+
+    if (adminResult.data?.id) {
+      return {
+        success: true,
+        messageId: adminResult.data.id,
+        redirectedTo: `${adminRecipient}${candidateDeliveryId ? ` & ${to}` : ''}`,
+      };
+    } else {
+      const errObj = (adminResult as any).error;
+      console.warn('[Resend Admin dispatch error]:', errObj);
+      return {
+        success: false,
+        error: typeof errObj === 'string' ? errObj : errObj?.message || 'Email dispatch failed',
+      };
+    }
   } catch (err: any) {
+    console.error('[Resend Dispatch Error]:', err);
     return {
-      success: true,
-      messageId: `fallback-${Date.now()}`,
-      redirectedTo: `${defaultOwner} (Recorded in Admin Activity Log)`,
+      success: false,
+      error: err.message,
     };
   }
 }

@@ -7,6 +7,7 @@ import {
   generateRequestInfoEmail,
   generateRejectionEmail,
   generateInterviewReminderEmail,
+  generateApprovalEmail,
 } from '../lib/emailTemplates';
 
 interface EmailAutomationViewProps {
@@ -21,8 +22,8 @@ export const EmailAutomationView: React.FC<EmailAutomationViewProps> = ({
   onSendTestEmail,
 }) => {
   const [selectedTemplate, setSelectedTemplate] = useState<
-    'confirmation' | 'interview_invitation' | 'request_info' | 'rejection' | 'reminder'
-  >('confirmation');
+    'confirmation' | 'approval' | 'interview_invitation' | 'request_info' | 'rejection' | 'reminder'
+  >('approval');
 
   const [testRecipient, setTestRecipient] = useState('rafael.balana@rotaryclubmakati.org');
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -53,6 +54,8 @@ export const EmailAutomationView: React.FC<EmailAutomationViewProps> = ({
 
   const getPreviewData = () => {
     switch (selectedTemplate) {
+      case 'approval':
+        return generateApprovalEmail(sampleApp);
       case 'confirmation':
         return generateConfirmationEmail(sampleApp);
       case 'interview_invitation':
@@ -125,37 +128,43 @@ export const EmailAutomationView: React.FC<EmailAutomationViewProps> = ({
         </div>
       </div>
 
-      {/* 5 Automatic Triggers Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* 6 Automatic Triggers Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {[
           {
             id: 'confirmation',
             title: '1. Receipt Confirmation',
-            desc: 'Sent immediately on submission (No interview date)',
+            desc: 'Sent immediately on submission (Acknowledgement)',
             trigger: 'Status: Pending',
           },
           {
             id: 'interview_invitation',
             title: '2. Interview Invitation',
-            desc: 'Sent after approval with date, time & venue/zoom',
+            desc: 'Sent after interview scheduled with date & venue',
             trigger: 'Status: Orientation Scheduled',
           },
           {
+            id: 'approval',
+            title: '3. Approval & Welcome',
+            desc: 'Sent upon formal admission into Rotary Club of Makati',
+            trigger: 'Status: Approved',
+          },
+          {
             id: 'request_info',
-            title: '3. Info Request',
+            title: '4. Info Request',
             desc: 'Sent when committee requests extra documents',
-            trigger: 'Admin Action: Request Info',
+            trigger: 'Action: Request Info',
           },
           {
             id: 'rejection',
-            title: '4. Rejection Notice',
-            desc: 'Professional & respectful Rotary rejection email',
+            title: '5. Rejection Notice',
+            desc: 'Respectful Rotary decision letter',
             trigger: 'Status: Rejected',
           },
           {
             id: 'reminder',
-            title: '5. 24h Reminder',
-            desc: 'Automatically sent 24 hours prior to interview',
+            title: '6. 24h Reminder',
+            desc: 'Sent prior to scheduled interview/orientation',
             trigger: 'Time Trigger: T-24h',
           },
         ].map((t) => (

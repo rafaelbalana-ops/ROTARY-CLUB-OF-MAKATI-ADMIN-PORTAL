@@ -498,6 +498,14 @@ export const ApplicantDetailModal: React.FC<ApplicantDetailModalProps> = ({
               <span>Approve & Schedule Interview</span>
             </button>
 
+            <button
+              onClick={() => onApprove(applicant)}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-bold text-xs transition-all shadow-md flex items-center space-x-1.5 active:scale-95"
+            >
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>Approve & Admit</span>
+            </button>
+
           </div>
         </div>
 

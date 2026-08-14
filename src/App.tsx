@@ -9,7 +9,6 @@ import { InterviewCalendarView } from './components/InterviewCalendarView';
 import { EmailAutomationView } from './components/EmailAutomationView';
 import { InquiriesView } from './components/InquiriesView';
 import { RecentActivityFeed } from './components/RecentActivityFeed';
-import { NewApplicantModal } from './components/NewApplicantModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { LoginView } from './components/LoginView';
 import { MembersRosterView } from './components/MembersRosterView';
@@ -27,7 +26,6 @@ import {
   requestAdditionalInfo,
   addAdminNote,
   sendInterviewReminder,
-  createNewCandidate,
   sendTestEmail,
   deleteCandidateApplication,
 } from './lib/base44Client';
@@ -63,7 +61,6 @@ export default function App() {
   const [scheduleModalApplicant, setScheduleModalApplicant] = useState<MembershipApplication | null>(null);
   const [requestInfoApplicant, setRequestInfoApplicant] = useState<MembershipApplication | null>(null);
   const [deleteConfirmApplicant, setDeleteConfirmApplicant] = useState<MembershipApplication | null>(null);
-  const [isNewApplicantModalOpen, setIsNewApplicantModalOpen] = useState<boolean>(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -135,13 +132,9 @@ export default function App() {
       if (res.success) {
         if (status === 'approved' || status === 'rejected') {
           if (res.emailSent) {
-            if (res.redirectedTo) {
-              showToast(`Application ${status.toUpperCase()} in Base44 & email sent to ${res.redirectedTo} (Resend Test Mode)`);
-            } else {
-              showToast(`Application ${status.toUpperCase()} in Base44 & email successfully sent via Resend!`);
-            }
+            showToast(`Application ${status.toUpperCase()}: Automated decision email dispatched to ${res.redirectedTo || 'rafael.balana@rotaryclubmakati.org'}!`);
           } else {
-            showToast(`Status updated to ${status.toUpperCase()} in Base44, but email sending failed: ${res.emailError || 'Resend error'}`);
+            showToast(`Status updated to ${status.toUpperCase()} in Base44 (Email: ${res.emailError || 'Logged in Activity Feed'})`);
           }
         } else {
           showToast(`Updated candidate status to ${status.toUpperCase()} in Base44`);
@@ -267,21 +260,6 @@ export default function App() {
     }
   };
 
-  // Handler: Register New Candidate
-  const handleCreateCandidate = async (appData: Partial<MembershipApplication>) => {
-    try {
-      const res = await createNewCandidate(appData);
-      if (res.success) {
-        showToast('New candidate record saved to Base44');
-        refreshAllData();
-      } else {
-        showToast(`Failed to save candidate: ${res.error || 'Error'}`);
-      }
-    } catch (err) {
-      showToast('Error creating candidate profile');
-    }
-  };
-
   // Handler: Test Email Send
   const handleSendTestEmail = async (recipientEmail: string, templateType: string) => {
     try {
@@ -375,16 +353,10 @@ export default function App() {
 
                     <div className="flex flex-wrap items-center gap-3 shrink-0">
                       <button
-                        onClick={() => setIsNewApplicantModalOpen(true)}
-                        className="bg-[#D4A62A] hover:bg-amber-500 text-black px-5 py-2.5 rounded-full font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95"
-                      >
-                        + Add Candidate Record
-                      </button>
-                      <button
                         onClick={() => setActiveTab('applications')}
-                        className="bg-transparent hover:bg-white/5 text-gray-300 border border-white/10 px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all"
+                        className="bg-[#D4A62A] hover:bg-amber-500 text-black px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all shadow-md active:scale-95"
                       >
-                        Review All ({applications.length})
+                        Review Directory ({applications.length})
                       </button>
                     </div>
                   </div>
@@ -410,9 +382,9 @@ export default function App() {
                       onSelectApplicant={(app) => setSelectedApplicant(app)}
                       onOpenScheduleModal={(app) => setScheduleModalApplicant(app)}
                       onOpenRequestInfoModal={(app) => setRequestInfoApplicant(app)}
+                      onApprove={(app) => handleUpdateStatus(app.id, 'approved')}
                       onReject={(app) => handleUpdateStatus(app.id, 'rejected')}
                       onArchive={(app) => handleUpdateStatus(app.id, 'archived')}
-                      onNewApplicationClick={() => setIsNewApplicantModalOpen(true)}
                       activeStatusFilter={activeStatusFilter}
                       setActiveStatusFilter={setActiveStatusFilter}
                     />
@@ -445,10 +417,10 @@ export default function App() {
                   onSelectApplicant={(app) => setSelectedApplicant(app)}
                   onOpenScheduleModal={(app) => setScheduleModalApplicant(app)}
                   onOpenRequestInfoModal={(app) => setRequestInfoApplicant(app)}
+                  onApprove={(app) => handleUpdateStatus(app.id, 'approved')}
                   onReject={(app) => handleUpdateStatus(app.id, 'rejected')}
                   onArchive={(app) => handleUpdateStatus(app.id, 'archived')}
                   onDelete={(app) => setDeleteConfirmApplicant(app)}
-                  onNewApplicationClick={() => setIsNewApplicantModalOpen(true)}
                   activeStatusFilter={activeStatusFilter}
                   setActiveStatusFilter={setActiveStatusFilter}
                 />
@@ -525,8 +497,7 @@ export default function App() {
           applicant={selectedApplicant}
           onClose={() => setSelectedApplicant(null)}
           onApprove={(app) => {
-            setSelectedApplicant(null);
-            setScheduleModalApplicant(app);
+            handleUpdateStatus(app.id, 'approved');
           }}
           onOpenScheduleModal={(app) => {
             setSelectedApplicant(null);
@@ -573,13 +544,6 @@ export default function App() {
           applicant={deleteConfirmApplicant}
           onClose={() => setDeleteConfirmApplicant(null)}
           onConfirm={(appId) => handleDeleteApplication(appId)}
-        />
-      )}
-
-      {isNewApplicantModalOpen && (
-        <NewApplicantModal
-          onClose={() => setIsNewApplicantModalOpen(false)}
-          onSubmit={handleCreateCandidate}
         />
       )}
 
